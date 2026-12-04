@@ -1,0 +1,217 @@
+#+title: Org Mode
+#+startup: overview
+#+options: toc:3 num:nil
+#+property: header-args:emacs-lisp :tangle yes :comments no :results silent
+
+* Purpose
+
+Org is used here in three related ways: as a lightweight markup format, as a
+task and agenda system, and as the literate source format for the Emacs
+configuration itself.  Any Org heading can become a task, and agenda files
+collect those tasks into useful views without requiring them to live in one
+large document.
+
+This module configures editing and export, task capture and archiving, agenda
+views, visual presentation, habits, and daily journaling.  The active data lives
+beneath =~/org/= in personal mode or =~/org-work/= in work mode. All capture,
+agenda, archive, refile, and journal paths follow that choice.
+
+* Directories and agenda files
+
+Relative paths used by capture templates and agenda commands resolve beneath
+=org-directory=.  The inbox receives new work, =done.org= stores archived
+tasks, and the journal participates in agenda searches.
+
+#+begin_src emacs-lisp
+;;; org.el --- Generated from org.org -*- lexical-binding: t; -*-
+
+(setq org-directory dotfiles-org-directory)
+(setq org-agenda-files '("inbox.org" "done.org" "journal.org"))
+#+end_src
+
+* Task metadata
+
+Tags are divided into mutually exclusive groups for locale and scale, followed
+by independent descriptive tags.  The letters provide quick selection in the
+tag prompt.
+
+#+begin_src emacs-lisp
+(setq org-tag-alist
+      '((:startgroup)
+        ("home" . ?h)
+        ("work" . ?w)
+        ("school" . ?s)
+        ("church" . ?c)
+        (:endgroup)
+        (:newline)
+        (:startgroup)
+        ("one-shot" . ?o)
+        ("project" . ?j)
+        ("tiny" . ?t)
+        (:endgroup)
+        ("meta")
+        ("review")
+        ("reading")))
+#+end_src
+
+Refile destinations are limited to the first three heading levels in
+=done.org=.  Those levels represent the year, month, and day used for completed
+work.
+
+#+begin_src emacs-lisp
+(setq org-refile-targets
+      (list (cons (expand-file-name "done.org" org-directory) '(:maxlevel . 3))))
+#+end_src
+
+Org-roam is not enabled by this module, but its data directory is established
+for future use.
+
+#+begin_src emacs-lisp
+(setq org-roam-directory dotfiles-roam-directory)
+#+end_src
+
+* Editing, links, citations, and export
+
+Org buffers wrap at word boundaries and use Flyspell.  The link bindings form a
+small mnemonic family beneath =C-c l=.  Markdown export and CSL citations are
+available, file links open in the same window, and exported quotation marks use
+typographic forms.
+
+#+begin_src emacs-lisp
+(use-package org
+  :hook ((org-mode . visual-line-mode)
+         (org-mode . flyspell-mode))
+  :bind (:map global-map
+              ("C-c l s" . org-store-link)
+              ("C-c l i" . org-insert-link-global))
+  :config
+  (require 'oc-csl)
+  (add-to-list 'org-export-backends 'md)
+  (setf (cdr (assoc 'file org-link-frame-setup)) #'find-file)
+  (setq org-export-with-smart-quotes t))
+#+end_src
+
+* Task states, capture, and agenda
+
+** Workflow and archiving
+
+Tasks can wait, start, finish, or become obsolete in addition to the initial
+TODO state.  Logging markers on the keywords record state transitions.
+Completed tasks archive into a date tree in =done.org= with enough contextual
+metadata to reconstruct their origin.
+
+#+begin_src emacs-lisp
+(use-package org
+  :config
+  (setq org-todo-keywords
+        '((sequence
+           "TODO(t)" "WAITING(w@8!)" "STARTED(s!)" "|"
+           "DONE(d!)" "OBSOLETE(o@)")))
+
+  (setq org-archive-location (concat (expand-file-name "done.org" org-directory) "::datetree/")
+        org-archive-save-context-info
+        '(time file olpath category todo itags)
+        org-log-done 'time)
+
+  ;; Present each refile destination as one complete path beginning with its
+  ;; filename rather than prompting separately for every outline level.
+  (setq org-outline-path-complete-in-steps nil
+        org-refile-use-outline-path 'file))
+#+end_src
+
+** Capture templates
+
+The default template records a timestamp and any active region in the inbox.
+The reference variant also records a link to the current context.  Work capture
+templates file meetings and reports beneath dedicated headings in =work.org=.
+
+#+begin_src emacs-lisp
+(use-package org
+  :config
+  (setq org-capture-templates
+        '(("c" "Default Capture" entry (file "inbox.org")
+           "* TODO %?\n%U\n%i")
+          ("r" "Capture with Reference" entry (file "inbox.org")
+           "* TODO %?\n%U\n%i\n%a")
+          ("w" "Work")
+          ("wm" "Work meeting" entry (file+headline "work.org" "Meetings")
+           "** TODO %?\n%U\n%i\n%a")
+          ("wr" "Work report" entry (file+headline "work.org" "Reports")
+           "** TODO %?\n%U\n%i\n%a"))))
+#+end_src
+
+** Agenda views
+
+=n= combines the dated agenda with every TODO item.  =w= restricts the agenda
+to the work file.
+
+#+begin_src emacs-lisp
+(use-package org
+  :config
+  (setq org-agenda-custom-commands
+        '(("n" "Agenda and All Todos"
+           ((agenda)
+            (todo)))
+          ("w" "Work" agenda ""
+           ((org-agenda-files '("work.org")))))))
+#+end_src
+
+* Presentation
+
+Org Modern changes only the display of headings, lists, tables, and agenda
+buffers; it does not alter the underlying Org text.  Org Appear temporarily
+reveals the hidden parts of descriptive links when the cursor enters them.
+
+#+begin_src emacs-lisp
+(use-package org-modern
+  :ensure t
+  :hook (org-mode . org-modern-mode)
+  :config
+  (global-org-modern-mode))
+
+(use-package org-appear
+  :ensure t
+  :hook (org-mode . org-appear-mode))
+#+end_src
+
+* Habits
+
+Org Habit is bundled with Org.  Repeating tasks whose =STYLE= property is
+=habit= display consistency graphs in the agenda.
+
+#+begin_src emacs-lisp
+(use-package org-habit
+  :ensure nil
+  :after org
+  :config
+  (add-to-list 'org-modules 'org-habit))
+#+end_src
+
+* Journal
+
+Org Journal stores one file per day beneath the selected Org directory in
+=journal/=. The file and heading formats preserve the existing =20260730=-style filenames and
+time-stamped entries.  =C-c j j= creates an entry and =C-c j s= searches the
+journal.
+
+#+begin_src emacs-lisp
+(use-package org-journal
+  :ensure t
+  :defer t
+  :commands (org-journal-new-entry org-journal-search)
+  :init
+  (define-prefix-command 'my-org-journal-map)
+  (global-set-key (kbd "C-c j") #'my-org-journal-map)
+  (define-key my-org-journal-map (kbd "j") #'org-journal-new-entry)
+  (define-key my-org-journal-map (kbd "s") #'org-journal-search)
+  :custom
+  (org-journal-dir (expand-file-name "journal/" org-directory))
+  (org-journal-file-type 'daily)
+  (org-journal-file-format "%Y%m%d")
+  (org-journal-date-prefix "* ")
+  (org-journal-date-format "%A, %m/%d/%y")
+  (org-journal-time-prefix "** ")
+  (org-journal-time-format "%R"))
+
+;;; org.el ends here
+#+end_src

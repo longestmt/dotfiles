@@ -1,0 +1,6 @@
+**/.claude/settings.local.json
+
+# Keep work-note folders out of parent repositories on either computer mode.
+org-work/
+roam-work/
+.gitconfig.work

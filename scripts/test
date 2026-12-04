@@ -1,0 +1,7 @@
+#!/bin/sh
+# Offline checks only; package downloads happen on real machines via deps.
+set -eu
+repository_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+for suite in test-deployment.py test-cli.py; do
+    python3 "$repository_dir/scripts/$suite"
+done

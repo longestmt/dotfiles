@@ -1,0 +1,80 @@
+#!/bin/sh
+
+# Manage the portable dotfile packages beneath this repository's `stow/`
+# directory. PACKAGE is the name of an immediate child of `stow/`, such as
+# `shell`, `emacs`, or `zsh`. All operations target the current user's home
+# directory and use `--no-folding` so only individual files are linked.
+#
+# Run it by path from the checkout, or through `dotfiles pull`, which restows
+# every platform package as the last step of applying updates.
+#
+# Commands:
+#   install PACKAGE...  Create links for packages that are not yet deployed.
+#   restow PACKAGE...   Recreate existing links after a package changes.
+#   remove PACKAGE...   Remove a package's links without deleting its sources.
+#   check PACKAGE...    Simulate installation and report conflicts or changes.
+
+set -eu
+repository_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+stow_dir="$repository_dir/stow"
+
+usage() {
+    cat <<'EOF'
+Usage:
+  manage-stow install PACKAGE...
+  manage-stow restow PACKAGE...
+  manage-stow remove PACKAGE...
+  manage-stow check PACKAGE...
+EOF
+}
+
+if [ "$#" -lt 2 ]; then
+    usage >&2
+    exit 2
+fi
+
+if ! command -v stow >/dev/null 2>&1; then
+    printf '%s\n' \
+        'GNU Stow is not available in PATH. Install it before managing packages.' >&2
+    exit 127
+fi
+
+action=$1
+shift
+
+for package do
+    case "$package" in
+        ''|.*|-*|*[!a-zA-Z0-9_-]*)
+            printf 'Invalid package name: %s\n' "$package" >&2
+            exit 2 ;;
+    esac
+    if [ ! -d "$stow_dir/$package" ]; then
+        printf 'Unknown package: %s\n' "$package" >&2
+        exit 2
+    fi
+done
+
+case "$action" in
+    install)
+        ;;
+    restow)
+        set -- --restow "$@"
+        ;;
+    remove)
+        set -- --delete "$@"
+        ;;
+    check)
+        set -- --simulate "$@"
+        ;;
+    *)
+        usage >&2
+        exit 2
+        ;;
+esac
+
+exec stow \
+    --dir="$stow_dir" \
+    --target="$HOME" \
+    --no-folding \
+    --verbose \
+    "$@"

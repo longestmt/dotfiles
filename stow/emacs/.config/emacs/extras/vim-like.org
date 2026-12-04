@@ -1,0 +1,37 @@
+#+title: Vim Emulation
+#+startup: overview
+#+options: toc:2 num:nil
+#+property: header-args:emacs-lisp :tangle yes :comments no :results silent
+
+* Purpose
+
+This optional module enables Evil's Vim-style modal editing.  It is disabled in
+=config.org= so that standard Emacs bindings remain the default.
+
+* Evil
+
+Visual-line motion respects wrapped screen lines, and undo uses Emacs's modern
+=undo-redo= system.  Terminal buffers remain in Emacs state because their input
+is meant for the underlying process, while Git commit messages begin in insert
+state.
+
+#+begin_src emacs-lisp
+;;; vim-like.el --- Generated from vim-like.org -*- lexical-binding: t; -*-
+
+(use-package evil
+  :ensure t
+  :init
+  (setq evil-respect-visual-line-mode t)
+  (setq evil-undo-system 'undo-redo)
+
+  ;; Enable this for the traditional Vim meaning of C-u.
+  ;; (setq evil-want-C-u-scroll t)
+
+  :config
+  (evil-mode)
+  (add-hook 'git-commit-setup-hook #'evil-insert-state)
+  (evil-set-initial-state 'eat-mode 'emacs)
+  (evil-set-initial-state 'vterm-mode 'emacs))
+
+;;; vim-like.el ends here
+#+end_src

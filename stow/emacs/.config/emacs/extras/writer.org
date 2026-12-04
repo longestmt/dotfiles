@@ -1,0 +1,58 @@
+#+title: Writing Tools
+#+startup: overview
+#+options: toc:2 num:nil
+#+property: header-args:emacs-lisp :tangle yes :comments no :results silent
+
+* Purpose
+
+This optional module adds prose-oriented wrapping, spell checking, dictionary
+lookup, and centered writing buffers.  It is disabled by default in
+=config.org=.
+
+* Prose-friendly wrapping
+
+Emacs 30's Visual Wrap Prefix mode visually indents continuation lines to match
+the surrounding text structure.
+
+#+begin_src emacs-lisp
+;;; writer.el --- Generated from writer.org -*- lexical-binding: t; -*-
+
+(when (>= emacs-major-version 30)
+  (add-hook 'text-mode-hook #'visual-wrap-prefix-mode))
+#+end_src
+
+* Spell checking
+
+Jinx checks prose as well as comments and strings in programming buffers.
+=C-;= corrects the word at point.
+
+#+begin_src emacs-lisp
+(use-package jinx
+  :ensure t
+  :hook ((text-mode prog-mode) . jinx-mode)
+  :bind (("C-;" . jinx-correct))
+  :custom
+  (jinx-camel-modes '(prog-mode))
+  (jinx-delay 0.01))
+#+end_src
+
+* Dictionary
+
+Dictionary results reuse one buffer and query the public =dict.org= server.
+
+#+begin_src emacs-lisp
+(setopt dictionary-use-single-buffer t)
+(setopt dictionary-server "dict.org")
+#+end_src
+
+* Focused writing
+
+Olivetti adds comfortable margins to wide windows.  It remains manually
+activated so that ordinary text buffers retain their normal layout.
+
+#+begin_src emacs-lisp
+(use-package olivetti
+  :ensure t)
+
+;;; writer.el ends here
+#+end_src

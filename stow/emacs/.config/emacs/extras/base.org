@@ -1,0 +1,205 @@
+#+title: Completion and Navigation
+#+startup: overview
+#+options: toc:2 num:nil
+#+property: header-args:emacs-lisp :tangle yes :comments no :results silent
+
+* Purpose
+
+This module provides the interactive core of the configuration: quick motion,
+minibuffer navigation, contextual actions, in-buffer completion, and improved
+search commands.  Consult, Vertico, Embark, Corfu, and Orderless are configured
+together because each supplies a different layer of the same completion system.
+
+* Motion with Avy
+
+Avy jumps directly to visible text.  =C-c j= targets a line, while =s-j=
+accepts a short sequence of characters and presents matching destinations.
+
+#+begin_src emacs-lisp
+;;; base.el --- Generated from base.org -*- lexical-binding: t; -*-
+
+(use-package avy
+  :ensure t
+  :demand t
+  :bind (("C-c j" . avy-goto-line)
+         ("s-j"   . avy-goto-char-timer)))
+#+end_src
+
+* Search and contextual actions
+
+** Consult
+
+Consult supplies richer versions of common Emacs commands.  These bindings
+retain familiar command families: buffer switching under =C-x=, yank history
+under =M-y=, and search commands beneath =M-s=.
+
+#+begin_src emacs-lisp
+(use-package consult
+  :ensure t
+  :bind (;; Drop-in replacements
+         ("C-x b" . consult-buffer)
+         ("M-y"   . consult-yank-pop)
+         ;; Searching
+         ("M-s r" . consult-ripgrep)
+         ("M-s l" . consult-line)
+         ("M-s s" . consult-line)
+         ("M-s L" . consult-line-multi)
+         ("M-s o" . consult-outline)
+         ;; Integration while an isearch is already active
+         :map isearch-mode-map
+         ("M-e"   . consult-isearch-history)
+         ("M-s e" . consult-isearch-history)
+         ("M-s l" . consult-line)
+         ("M-s L" . consult-line-multi))
+  :config
+  (setq consult-narrow-key "<"))
+
+(use-package embark-consult
+  :ensure t)
+#+end_src
+
+** Embark
+
+Embark exposes actions appropriate to the object at point or the current
+minibuffer candidate.  Its Avy integration makes =.= act on the destination
+selected during an Avy jump.
+
+#+begin_src emacs-lisp
+(use-package embark
+  :ensure t
+  :demand t
+  :after (avy embark-consult)
+  :bind (("C-c a" . embark-act))
+  :init
+  (defun bedrock/avy-action-embark (pt)
+    "Invoke Embark at the Avy destination PT."
+    (unwind-protect
+        (save-excursion
+          (goto-char pt)
+          (embark-act))
+      (select-window
+       (cdr (ring-ref avy-ring 0))))
+    t)
+
+  (setf (alist-get ?. avy-dispatch-alist) #'bedrock/avy-action-embark))
+#+end_src
+
+* Minibuffer completion
+
+Vertico renders candidates vertically.  Its directory extension makes
+=M-DEL= remove a path component rather than an arbitrary word.  Marginalia adds
+annotations such as command documentation and file metadata.
+
+#+begin_src emacs-lisp
+(use-package vertico
+  :ensure t
+  :init
+  (vertico-mode))
+
+(use-package vertico-directory
+  :ensure nil
+  :after vertico
+  :bind (:map vertico-map
+              ("M-DEL" . vertico-directory-delete-word)))
+
+(use-package marginalia
+  :ensure t
+  :config
+  (marginalia-mode))
+#+end_src
+
+* Completion at point
+
+Corfu displays completion candidates beside point.  Space separates Orderless
+matching components, while =C-n= and =C-p= move through the popup.  Popupinfo
+adds documentation after a short delay.
+
+#+begin_src emacs-lisp
+(use-package corfu
+  :ensure t
+  :init
+  (global-corfu-mode)
+  :bind
+  (:map corfu-map
+        ("SPC" . corfu-insert-separator)
+        ("C-n" . corfu-next)
+        ("C-p" . corfu-previous)))
+
+(use-package corfu-popupinfo
+  :after corfu
+  :ensure nil
+  :hook (corfu-mode . corfu-popupinfo-mode)
+  :custom
+  (corfu-popupinfo-delay '(0.25 . 0.1))
+  (corfu-popupinfo-hide nil)
+  :config
+  (corfu-popupinfo-mode))
+
+(use-package corfu-terminal
+  :if (and (not (display-graphic-p))
+           (not (featurep 'tty-child-frames)))
+  :ensure t
+  :config
+  (corfu-terminal-mode))
+#+end_src
+
+Cape adds useful completion-at-point sources for words already present in open
+buffers and for filesystem paths.  Graphical sessions also decorate Corfu
+candidates with kind icons.
+
+#+begin_src emacs-lisp
+(use-package cape
+  :ensure t
+  :init
+  (add-to-list 'completion-at-point-functions #'cape-dabbrev)
+  (add-to-list 'completion-at-point-functions #'cape-file))
+
+(use-package kind-icon
+  :if (display-graphic-p)
+  :ensure t
+  :after corfu
+  :config
+  (add-to-list 'corfu-margin-formatters #'kind-icon-margin-formatter))
+#+end_src
+
+* Shell completion and terminal emulation
+
+Consult history replaces Eshell's ordinary reverse-history command.  Eat
+interprets terminal control codes and handles visual commands inside Eshell.
+
+#+begin_src emacs-lisp
+(use-package eshell
+  :init
+  (defun bedrock/setup-eshell ()
+    "Bind Consult history after Eshell has initialized its local map."
+    (keymap-set eshell-mode-map "C-r" #'consult-history))
+  :hook (eshell-mode . bedrock/setup-eshell))
+
+(use-package eat
+  :ensure t
+  :custom
+  (eat-term-name "xterm")
+  :config
+  (eat-eshell-mode)
+  (eat-eshell-visual-command-mode))
+#+end_src
+
+* Matching and editable search results
+
+Orderless matches space-separated components independently, which is especially
+effective with Vertico and Corfu.  Wgrep makes a search-results buffer editable
+and saves changed target buffers automatically.
+
+#+begin_src emacs-lisp
+(use-package orderless
+  :ensure t
+  :config
+  (setq completion-styles '(orderless)))
+
+(use-package wgrep
+  :ensure t
+  :config
+  (setq wgrep-auto-save-buffer t))
+
+;;; base.el ends here
+#+end_src

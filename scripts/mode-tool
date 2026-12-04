@@ -1,0 +1,77 @@
+#!/bin/sh
+# A computer mode is local state. It is never committed or copied by Stow.
+set -eu
+repository_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+
+selection="$HOME/.config/dotfiles/current"
+mode=unselected
+if [ -r "$selection/name" ]; then
+    IFS= read -r mode < "$selection/name" || :
+fi
+case "$mode" in personal|work) ;; *) mode=unselected ;; esac
+usage() {
+    echo 'Usage: dotfiles mode [personal|work] / dotfiles identity "Name" "email"' >&2
+    exit 2
+}
+require_mode() {
+    if [ "$mode" = unselected ]; then
+        echo 'Choose this computer once: dotfiles mode personal OR dotfiles mode work' >&2
+        return 1
+    fi
+}
+notice=''
+case "${1:-status}" in
+    personal|work)
+        [ "$#" -eq 1 ] || usage
+        if [ -e "$selection" ] && [ ! -L "$selection" ]; then
+            echo "Cannot replace $selection: it is not a mode link." >&2
+            exit 1
+        fi
+        if [ "$1" = work ]; then
+            "$repository_dir/scripts/protect-work-notes"
+        fi
+        mkdir -p "$HOME/.config/dotfiles"
+        ln -sfn "$repository_dir/modes/$1" "$selection"
+        mode=$1
+        notice="Saved $mode mode. Restart Emacs and open a new terminal."
+        ;;
+    identity)
+        [ "$#" -eq 3 ] && [ -n "$2" ] && [ -n "$3" ] || usage
+        require_mode
+        git config --file "$HOME/.gitconfig.$mode" user.name "$2"
+        git config --file "$HOME/.gitconfig.$mode" user.email "$3"
+        notice="Saved identity in ~/.gitconfig.$mode (only on this computer)."
+        ;;
+    require)
+        [ "$#" -eq 1 ] || usage
+        require_mode
+        exit
+        ;;
+    status) [ "$#" -le 1 ] || usage ;;
+    *) usage ;;
+esac
+name='' email=''
+if command -v git >/dev/null 2>&1; then
+    name=$(git config --global --includes --get user.name || :)
+    email=$(git config --global --includes --get user.email || :)
+fi
+ready=no
+if [ -L "$HOME/.gitconfig" ] && [ -e "$HOME/.config/emacs/mode.el" ]; then ready=yes; fi
+if command -v python3 >/dev/null 2>&1; then
+    exec python3 "$repository_dir/scripts/dotfiles_ui.py" "$mode" "$name" "$email" "$notice" "$ready" "$repository_dir"
+fi
+# Mode selection must still work before Python is installed by `dotfiles deps`.
+[ -z "$notice" ] || printf '%s\n' "$notice"
+printf '\nThis computer: %s\n' "$mode"
+case "$mode" in
+    personal) echo 'Notes: ~/org   |   Personal Emacs startup: enabled' ;;
+    work) echo 'Notes: ~/org-work   |   Personal Emacs startup: disabled' ;;
+    *) echo 'Choose personal or work before running dotfiles pull.' ;;
+esac
+[ "$ready" = yes ] || echo 'Finish deployment with dotfiles pull before relying on these defaults.'
+if [ -n "$name" ] && [ -n "$email" ]; then
+    printf 'Global Git identity: %s <%s>\n' "$name" "$email"
+else
+    echo 'Set an identity: dotfiles identity "Your Name" "you@example.com"'
+fi
+printf 'Guide: %s/docs/guide.md\n' "$repository_dir"

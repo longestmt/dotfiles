@@ -1,0 +1,20 @@
+#!/bin/sh
+# Use real files: Git does not follow a symlink when reading .gitignore.
+set -eu
+for notes_dir in "$HOME/org-work" "$HOME/roam-work"; do
+    if [ -L "$notes_dir" ] || [ -L "$notes_dir/.gitignore" ]; then
+        printf 'Cannot protect %s: the folder or .gitignore is a symlink. Review its destination first.\n' "$notes_dir" >&2
+        exit 1
+    fi
+    mkdir -p "$notes_dir"
+    ignore_file="$notes_dir/.gitignore"
+    # Keep existing rules, but put the blanket rule last so earlier exceptions
+    # cannot accidentally opt work files back into ordinary git add commands.
+    if [ ! -f "$ignore_file" ] || [ "$(tail -n 1 "$ignore_file")" != '*' ]; then
+        printf '\n# Work notes stay local. Ignore all files, including this file.\n*\n' >> "$ignore_file"
+    fi
+    if command -v git >/dev/null 2>&1 &&
+       [ -n "$(git -C "$notes_dir" ls-files -- . 2>/dev/null || :)" ]; then
+        printf 'Warning: %s contains files already tracked by Git; .gitignore does not protect them.\n' "$notes_dir" >&2
+    fi
+done

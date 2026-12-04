@@ -1,0 +1,9 @@
+# Clear identities from earlier global includes. Require an explicit work identity.
+[include]
+    path = ~/.gitconfig.local
+[user]
+    name =
+    email =
+    useConfigOnly = true
+[include]
+    path = ~/.gitconfig.work

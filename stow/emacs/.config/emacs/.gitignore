@@ -1,0 +1,7 @@
+# Files generated from the literate configuration.
+/config.el
+/extras/*.el
+
+# Emacs Custom writes machine-local state here.
+/custom.el
+/local.el

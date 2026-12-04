@@ -1,0 +1,118 @@
+#!/bin/sh
+set -eu
+repository_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+usage() { echo 'Usage: platform-tools check|deps|emacs-install|emacs-check [mac|arch]' >&2; }
+action=${1:-check}
+platform_name=${2:-}
+if [ "$#" -gt 2 ]; then usage; exit 2; fi
+case "$action" in check|deps|emacs-install|emacs-check) ;; *) usage; exit 2 ;; esac
+case "$platform_name" in ''|mac|arch) ;; *) usage; exit 2 ;; esac
+platform=$(uname -s)
+if [ -z "$platform_name" ]; then
+    case "$platform" in
+        Darwin) platform_name=mac ;;
+        Linux)
+            if command -v pacman >/dev/null 2>&1; then platform_name=arch; fi
+            ;;
+    esac
+fi
+case "$platform_name:$platform" in
+    mac:Darwin|arch:Linux) ;;
+    *) echo 'Dotfiles supports macOS and Arch Linux. Use manage-stow directly elsewhere.' >&2; exit 1 ;;
+esac
+if [ "$(id -u)" -eq 0 ]; then
+    echo 'Run dotfiles as your regular user; only pacman installation uses sudo.' >&2
+    exit 1
+fi
+case "$platform_name" in
+    mac)
+        if ! command -v brew >/dev/null 2>&1; then
+            for brew_path in /opt/homebrew/bin/brew /usr/local/bin/brew; do
+                if [ -x "$brew_path" ]; then
+                    eval "$("$brew_path" shellenv)"
+                    break
+                fi
+            done
+        fi
+        if ! command -v brew >/dev/null 2>&1; then
+            echo 'Install the Xcode Command Line Tools and Homebrew first: https://brew.sh' >&2
+            exit 1
+        fi
+        ;;
+    arch)
+        if ! command -v pacman >/dev/null 2>&1; then
+            echo 'The Arch platform requires pacman on an Arch Linux installation.' >&2
+            exit 1
+        fi
+        ;;
+esac
+
+arch_dependencies() {
+    operation=$1
+    set --
+    while IFS= read -r dependency || [ -n "$dependency" ]; do
+        case "$dependency" in ''|\#*) continue ;; esac
+        set -- "$@" "$dependency"
+    done < "$repository_dir/dependencies/arch"
+    case "$operation" in
+        check)
+            # Deptest also accepts installed providers of a declared package.
+            dependency_status=0
+            if ! pacman -T "$@"; then
+                echo "Missing Arch dependencies listed above. Run dotfiles deps arch." >&2
+                dependency_status=1
+            fi
+            if ! paru --version >/dev/null 2>&1; then
+                echo 'Missing or unusable paru. Run dotfiles deps arch to build it from the AUR.' >&2
+                dependency_status=1
+            fi
+            if [ "$dependency_status" -eq 0 ]; then echo 'The Arch dependencies are satisfied.'; fi
+            return "$dependency_status"
+            ;;
+        install)
+            echo 'Installing Arch dependencies with a full system upgrade (pacman -Syu).'
+            sudo pacman -Syu --needed "$@" || return
+            if ! paru --version >/dev/null 2>&1; then install_paru; fi
+            ;;
+    esac
+}
+
+install_paru() (
+    # Build as the regular user. makepkg prompts for build dependencies/install.
+    build_parent="${XDG_CACHE_HOME:-$HOME/.cache}/dotfiles"
+    mkdir -p "$build_parent"
+    build_dir=$(mktemp -d "$build_parent/paru.XXXXXX")
+    echo "Building paru from the AUR in $build_dir/paru"
+    git clone https://aur.archlinux.org/paru.git "$build_dir/paru"
+    cd "$build_dir/paru"
+    makepkg -si --needed
+)
+
+check_dependencies() {
+    case "$platform_name" in
+        mac) brew bundle check --no-upgrade --file="$repository_dir/Brewfile" ;;
+        arch) arch_dependencies check ;;
+    esac
+}
+
+install_dependencies() {
+    case "$platform_name" in
+        mac) brew bundle install --no-upgrade --file="$repository_dir/Brewfile" ;;
+        arch) arch_dependencies install ;;
+    esac
+}
+
+case "$action" in
+    check) check_dependencies ;;
+    deps) install_dependencies ;;
+    emacs-install|emacs-check)
+        case "$platform_name" in
+            mac) emacs_bin="$(brew --prefix emacs)/bin/emacs" ;;
+            arch) emacs_bin=emacs ;;
+        esac
+        DOTFILES_EMACS_ALLOW_INSTALL=0
+        [ "$action" != emacs-install ] || DOTFILES_EMACS_ALLOW_INSTALL=1
+        export DOTFILES_EMACS_ALLOW_INSTALL
+        exec "$emacs_bin" --batch -Q --load "$repository_dir/scripts/setup-emacs.el"
+        ;;
+esac

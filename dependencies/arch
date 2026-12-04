@@ -1,0 +1,26 @@
+# Arch packages installed by dotfiles deps.
+# paru is also required; deps builds it from the AUR if missing.
+base-devel
+stow
+git
+zsh
+emacs
+neovim
+zoxide
+ripgrep
+fd
+fzf
+bat
+eza
+starship
+zsh-autosuggestions
+zsh-history-substring-search
+zsh-syntax-highlighting
+aspell
+aspell-en
+ttf-jetbrains-mono
+ttf-jetbrains-mono-nerd
+noto-fonts
+python
+gitleaks
+github-cli

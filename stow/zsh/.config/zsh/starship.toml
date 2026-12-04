@@ -1,0 +1,45 @@
+"$schema" = 'https://starship.rs/config-schema.json'
+add_newline = false
+format = '$username$hostname$directory$git_branch$git_status$nodejs$python$rust$golang$cmd_duration$character'
+
+[username]
+show_always = true
+format = '[$user]($style)@'
+style_user = 'bold green'
+style_root = 'bold red'
+
+[hostname]
+ssh_only = false
+format = '[$hostname]($style) '
+style = 'bold green'
+
+[directory]
+style = 'cyan'
+truncation_length = 4
+truncate_to_repo = true
+
+[git_branch]
+symbol = ''
+format = '[$branch]($style) '
+style = 'bold purple'
+
+[nodejs]
+symbol = 'node '
+
+[python]
+symbol = 'py '
+
+[rust]
+symbol = 'rs '
+
+[golang]
+symbol = 'go '
+
+[cmd_duration]
+min_time = 2000
+format = '[$duration]($style) '
+
+[character]
+success_symbol = '[❯](bold green)'
+error_symbol = '[❯](bold red)'
+vimcmd_symbol = '[❮](bold green)'

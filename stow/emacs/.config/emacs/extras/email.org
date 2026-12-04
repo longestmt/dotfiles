@@ -1,0 +1,25 @@
+#+title: Email
+#+startup: overview
+#+options: toc:2 num:nil
+#+property: header-args:emacs-lisp :tangle yes :comments no :results silent
+
+* Purpose
+
+This is a reserved optional module for a future mail setup.  Email integration
+is provider-specific and may require an external indexer such as =mu=, so it is
+kept disabled until those choices are made.
+
+* Core packages
+
+No mail client has been selected yet.
+
+* Provider configuration
+
+Account credentials and provider-specific SMTP or synchronization settings
+belong in =auth-source= and machine-local configuration, not in this repository.
+
+#+begin_src emacs-lisp
+;;; email.el --- Generated from email.org -*- lexical-binding: t; -*-
+
+;;; email.el ends here
+#+end_src

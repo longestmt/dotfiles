@@ -1,0 +1,27 @@
+# Editor and backup files.
+*~
+\#*\#
+.#*
+
+# Local build and test output.
+__pycache__/
+*.py[cod]
+
+# Computer-only preferences and identities, even if copied into this checkout.
+.gitconfig.local
+.gitconfig.personal
+.gitconfig.work
+.zshrc.local
+.zprofile.local
+.bashrc.local
+.bash_profile.local
+**/.config/dotfiles/current
+
+# Credential stores: never publishable, even by accident.
+**/.authinfo
+**/.authinfo.gpg
+**/.netrc
+
+# Do not add work notes if their folders are copied into this checkout.
+org-work/
+roam-work/

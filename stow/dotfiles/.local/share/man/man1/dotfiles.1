@@ -1,0 +1,289 @@
+.TH DOTFILES 1 "December 4, 2026" "dotfiles" "User Commands"
+.SH NAME
+dotfiles \- manage and share configuration across computers
+.SH SYNOPSIS
+.B dotfiles
+.BR help
+.br
+.B dotfiles status
+.RI [ platform ]
+.RB [ --offline ]
+.RB [ --verbose ]
+.br
+.B dotfiles pull
+.RI [ platform ]
+.RB [ --local ]
+.RB [ --verbose ]
+.br
+.B dotfiles push
+.RB [ -m " message" ]
+.RB [ -y ]
+.RB [ --verbose ]
+.br
+.B dotfiles mode
+.RB [ personal " | " work ]
+.br
+.B dotfiles identity
+.I "name email"
+.br
+.B dotfiles deps
+.RB [ --emacs ]
+.RI [ platform ]
+.br
+.B dotfiles check
+.RI [ platform ]
+.RB [ --verbose ]
+.SH DESCRIPTION
+.B dotfiles
+manages shared shell, Git, and Emacs settings on macOS and Arch Linux.
+GNU Stow links settings from the checkout into the user's home directory.
+Editing a linked file also edits its source in the checkout.
+Keep the checkout in place after installation; the command runs from there
+and the deployed shells define
+.B dotfiles
+(and the alias
+.BR .files )
+to it.
+.PP
+Use
+.B pull
+to retrieve and apply shared settings and
+.B push
+to review, save, and publish local edits for other computers.
+Each computer keeps its own personal or work mode, Git identity overrides,
+local preferences, credentials, and documents; none of those are tracked.
+The repository is public: push reviews every change with the user and scans
+staged content for credentials before committing or publishing anything.
+.PP
+Run commands as your regular user.
+Only
+.B deps
+installs software; pull and push do not install packages.
+.SH COMMANDS
+.TP
+.B help
+Display a short command reference.
+This is the default when no command is supplied.
+.TP
+.B status
+Check the selected mode, global Git identity, dependencies, links, and how
+the checkout compares to the shared update source.
+Fetch source metadata unless
+.B --offline
+is supplied.
+Do not change checked-out files or deploy configuration.
+An in-sync result describes the checked source, not unpublished edits on
+another computer.
+.TP
+.B pull
+Fetch the update source and fast-forward when possible.
+If saved local commits and source commits have diverged, rebase the local
+commits onto the source.
+Stop for unresolved Git operations or uncommitted tracked edits.
+After updating, check dependencies and link conflicts, validate the Emacs
+configuration in batch without downloads, and refresh links.
+When the update changed the dotfiles tool itself, run pull once more so the
+new version applies the rest.
+Restart affected applications afterward.
+Do not publish local commits.
+.TP
+.B push
+List every new, changed, and deleted file that would be committed, ask for
+confirmation, and then scan the staged content with gitleaks.
+Only after both gates does it commit and publish to the public remote.
+New files are included automatically, respecting Git ignore rules: keep
+computer-only files outside the checkout or add ignore rules before pushing.
+Ignore rules do not exclude files already tracked by Git.
+All repository changes are included, even when only some changes were staged.
+Use Git directly to publish only selected edits.
+.IP
+A selected mode and Git identity are required.
+The default commit message is "Update shared dotfiles".
+If the source has newer commits, save local edits in a commit and stop;
+run pull, then push again.
+A failed push leaves local commits available for retrying.
+Never force-push, apply configuration, or install software.
+.TP
+.B mode [personal | work]
+Show the current mode or select a mode for this computer.
+Work mode uses separate notes directories and disables personal startup
+integrations.
+Mode selection is local and does not move documents.
+Restart Emacs and open a new terminal after changing modes.
+.TP
+.B identity "name" "email"
+Save the selected mode's Git name and email on this computer.
+Quote arguments containing spaces.
+This sets commit identity, not remote authentication.
+.TP
+.B deps [--emacs]
+Install missing platform tools and Emacs packages.
+With
+.BR --emacs ,
+install and validate Emacs packages only.
+On Arch Linux, full dependency installation performs a system upgrade through
+pacman and builds Paru if needed.
+Neither changes the login shell nor starts services.
+.TP
+.B check
+Check the selected mode, platform dependencies, and proposed Stow links
+without applying configuration or fetching updates.
+This is a deployment preflight, not a complete Emacs validation.
+.TP
+.B install-emacs
+Internal entry point used by
+.BR "dotfiles deps" .
+Prefer
+.B dotfiles deps --emacs
+for installing Emacs packages directly.
+.SH OPTIONS
+.TP
+.I platform
+Use
+.B mac
+or
+.BR arch .
+When omitted, detect macOS or Arch Linux from the running system.
+An explicit platform must match that system.
+Push operates on the shared repository and does not accept a platform.
+.TP
+.B --local
+For pull, apply files already in the checkout without checking or
+fetching the source.
+.TP
+.B --offline
+For status only, skip contacting the source.
+Report that the source was not checked; never claim a fresh match.
+.TP
+.BI "-m " message ", --message " message
+For push only, use this commit message when saving local edits.
+Does not rename existing commits.
+.TP
+.BR -y ", " --yes
+For push only, skip the confirmation prompt.
+The review list and the secret scan still run.
+.TP
+.B --verbose
+Show underlying tool output for status, pull, push, or check.
+.TP
+.B -h, --help
+Show the short reference when used with status, pull, push, or check,
+or directly after dotfiles.
+Use
+.B dotfiles help
+for the general reference.
+.SH EXAMPLES
+First setup after cloning into ~/dotfiles:
+.PP
+.nf
+    cd ~/dotfiles
+    ./dotfiles mode personal
+    ./dotfiles deps
+    ./dotfiles pull
+.fi
+.PP
+After editing a tracked setting on this computer:
+.PP
+.nf
+    dotfiles push -m "Show hostname in prompt"
+.fi
+.PP
+On another computer:
+.PP
+.nf
+    dotfiles pull
+.fi
+.PP
+Apply local settings without fetching:
+.PP
+.nf
+    dotfiles pull --local
+.fi
+.SH CONFLICTS AND RECOVERY
+If pull reports uncommitted tracked edits, review
+.B git diff
+in the checkout and run push to save and publish them.
+If push reports newer source commits, the edits are already saved locally:
+run pull, then push again.
+.PP
+If a rebase conflicts, run
+.B git status
+in the checkout, resolve the marked files, stage them with
+.BR "git add" ,
+and run
+.BR "git rebase --continue" .
+Repeat as needed, then run pull to apply the result and push to publish it.
+To return to the saved commits instead, run
+.BR "git rebase --abort" .
+The command stops before refreshing links when the rebase fails.
+.PP
+A Stow link conflict means an existing file occupies a managed path.
+Inspect it and move it to a backup before retrying.
+Stow does not overwrite conflicting files.
+.PP
+If software is missing, run deps and retry.
+For missing Emacs packages, run
+.BR "dotfiles deps --emacs" .
+If push reports a secret scan finding, review the flagged content with
+.BR "gitleaks git --staged" ,
+remove it, and unstage with
+.BR "git restore --staged ."
+before retrying.
+Network failures leave saved commits available for retrying.
+.SH FILES
+.TP
+.I ~/dotfiles/
+Conventional checkout location; set
+.B DOTFILES_DIR
+in ~/.zshrc.local or ~/.bashrc.local when the checkout lives elsewhere.
+.TP
+.I ~/.local/share/man/man1/dotfiles.1
+This manual, deployed by the dotfiles Stow package.
+.TP
+.I ~/.config/dotfiles/current
+Local symlink selecting personal or work mode.
+.TP
+.I ~/.config/dotfiles/shell.sh
+Mode detection shared by shells, deployed by the dotfiles Stow package.
+.TP
+.I ~/.gitconfig.personal, ~/.gitconfig.work
+Local mode-specific Git identity and overrides.
+.TP
+.I ~/.gitconfig.local
+Common local Git preferences after a mode has been selected.
+.TP
+.I ~/.zshrc.local, ~/.zprofile.local, ~/.bashrc.local, ~/.bash_profile.local
+Local shell preferences.
+.TP
+.I ~/.config/emacs/local.el
+Local Emacs settings, including this computer's IRC nickname and channel.
+.TP
+.I ~/.authinfo
+Credentials read at runtime via auth-source; never tracked.
+.TP
+.I docs/guide.md, docs/configuration.md
+Everyday guide and configuration reference within the checkout.
+.SH ENVIRONMENT
+.TP
+.B DOTFILES_DIR
+Directory of the checkout; defaults to ~/dotfiles.
+.TP
+.B NO_COLOR
+Disable colored command output when set, including to an empty value.
+.TP
+.B TERM
+The value dumb disables colored output.
+Redirected output also omits color.
+.TP
+.B COLUMNS
+Terminal width used to wrap command output.
+.SH EXIT STATUS
+Zero indicates success.
+Status returns 1 when attention is needed,
+including an unchecked offline source.
+Other failures return a nonzero status; invalid arguments usually return 2.
+.SH SEE ALSO
+.BR git (1),
+.BR git-rebase (1),
+.BR stow (8),
+.BR gitleaks (1)

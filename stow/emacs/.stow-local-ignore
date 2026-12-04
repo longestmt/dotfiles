@@ -1,0 +1,11 @@
+# Repository metadata and editor artifacts.
+\.gitignore
+.+~
+\#.*\#
+
+# Elisp generated from the literate Org configuration.
+^/\.config/emacs/config\.el
+^/\.config/emacs/extras/.+\.el
+
+# Machine-local overrides must never be deployed.
+^/\.config/emacs/(custom|local)\.el

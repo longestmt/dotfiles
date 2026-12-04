@@ -1,0 +1,459 @@
+#+title: LakeMacs Emacs Configuration
+#+author: longestmt
+#+startup: overview
+#+options: toc:3 num:nil
+#+property: header-args:emacs-lisp :tangle yes :comments no :results silent
+
+* About this configuration
+
+This is the human-readable source of the main Emacs configuration.  Emacs
+starts with the small =init.el= bootstrap, which tangles this document to
+=config.el= when necessary and then loads the generated file.  Edit this Org
+file rather than =config.el=.
+
+Configuration for larger, self-contained areas lives in =extras/=.  Those
+modules use the same literate arrangement, while reusable Emacs Lisp libraries
+live in =lisp/=.  Early startup settings and themes remain ordinary Elisp
+because they are code libraries rather than narrative configuration.
+
+** Compatibility guard
+
+This configuration began with Emacs Bedrock and assumes APIs available in Emacs
+29 or newer.  Failing immediately gives a much clearer diagnosis than a series
+of errors later in startup.
+
+#+begin_src emacs-lisp
+;;; config.el --- Generated from config.org -*- lexical-binding: t; -*-
+
+(when (< emacs-major-version 29)
+  (error "This configuration requires Emacs 29 or newer; you have version %s"
+         emacs-major-version))
+#+end_src
+
+* Basic settings
+** Finding and customizing the configuration
+
+=F2= opens this document, the actual source of the configuration.  After saving
+an edit, =M-x lakemacs/reload-configuration= tangles and reloads it immediately;
+otherwise the bootstrap does so on the next Emacs start.  Emacs's Customize
+interface writes to a separate machine-local file so that generated =config.el=
+is never modified behind our back.
+
+#+begin_src emacs-lisp
+(defconst lakemacs/config-org-file
+  (expand-file-name "config.org" dotfiles-config-directory)
+  "The literate source of the main Emacs configuration.")
+
+(defun lakemacs/open-configuration ()
+  "Open the literate Emacs configuration."
+  (interactive)
+  (find-file lakemacs/config-org-file))
+
+(defun lakemacs/reload-configuration ()
+  "Tangle and reload the literate Emacs configuration."
+  (interactive)
+  (lakemacs/org-babel-load-file lakemacs/config-org-file))
+
+(global-set-key (kbd "<f2>") #'lakemacs/open-configuration)
+
+(setq custom-file (expand-file-name "custom.el" user-emacs-directory))
+#+end_src
+
+** Packages
+
+The built-in GNU and NonGNU archives remain available through =package.el=.
+MELPA is added for packages that are not distributed by those archives.
+Run =dotfiles deps --emacs= to install packages; normal startup and sync
+validation refuse automatic downloads.
+
+#+begin_src emacs-lisp
+(require 'package)
+(add-to-list 'package-archives '("melpa" . "https://melpa.org/packages/") t)
+(package-initialize)
+(package-read-all-archive-contents)
+(unless package-archive-contents
+  (package-refresh-contents)
+  (unless package-archive-contents
+    (error "Cannot read package archives; check the network and retry")))
+(require 'use-package)
+#+end_src
+
+** Initial buffer and interface
+
+Startup goes directly to the Org inbox.  Menu and tool bars are hidden because
+their commands remain accessible through the keyboard and command interface.
+
+#+begin_src emacs-lisp
+(setopt inhibit-splash-screen t)
+(setq initial-buffer-choice
+      (let ((inbox (expand-file-name "inbox.org" dotfiles-org-directory)))
+        (and (file-exists-p inbox) inbox)))
+
+(setopt initial-major-mode 'fundamental-mode)
+(setopt display-time-default-load-average nil)
+
+(menu-bar-mode -1)
+(when (fboundp 'tool-bar-mode) (tool-bar-mode -1))
+#+end_src
+
+The graphical font configuration uses JetBrains Mono for normal text and Noto
+Sans Symbols 2 as a fallback for symbols used by Org Modern.
+
+#+begin_src emacs-lisp
+(when (display-graphic-p)
+  (set-face-attribute 'default nil
+                      :family "JetBrains Mono"
+                      :height 140)
+  (set-fontset-font t '(#x2B00 . #x2BFF)
+                    "Noto Sans Symbols 2" nil 'prepend))
+#+end_src
+
+** Files, history, and navigation
+
+Files are refreshed automatically when another program changes them.  Emacs
+also retains minibuffer history between sessions and provides direct keyboard
+navigation between windows.
+
+#+begin_src emacs-lisp
+(setopt auto-revert-avoid-polling t)
+(setopt auto-revert-interval 5)
+(setopt auto-revert-check-vc-info t)
+(global-auto-revert-mode)
+
+(savehist-mode)
+(windmove-default-keybindings 'control)
+
+(setopt sentence-end-double-space nil)
+(setopt ispell-program-name "aspell")
+
+(when (display-graphic-p)
+  (context-menu-mode))
+#+end_src
+
+Backups are useful, but scattering =*~= files beside their originals is not.
+This function mirrors each source path beneath the =emacs-backup/= directory in
+=user-emacs-directory=.
+
+#+begin_src emacs-lisp
+(defun bedrock--backup-file-name (fpath)
+  "Return a backup path for FPATH beneath `user-emacs-directory'.
+Create the destination directory when it does not already exist."
+  (let* ((backup-root-dir (concat user-emacs-directory "emacs-backup/"))
+         (file-path (replace-regexp-in-string "[A-Za-z]:" "" fpath))
+         (backup-file-path
+          (replace-regexp-in-string
+           "//" "/" (concat backup-root-dir file-path "~"))))
+    (make-directory (file-name-directory backup-file-path) t)
+    backup-file-path))
+
+(setopt make-backup-file-name-function #'bedrock--backup-file-name)
+#+end_src
+
+* Discovery
+
+Which-key displays the commands available after an incomplete prefix, making
+unfamiliar keymaps easier to explore.
+
+#+begin_src emacs-lisp
+(use-package which-key
+  :ensure t
+  :config
+  (which-key-mode))
+#+end_src
+
+* Minibuffer and completion defaults
+
+These built-in settings provide useful behavior even before the richer
+completion stack from =extras/base.org= is loaded.
+
+#+begin_src emacs-lisp
+(setopt enable-recursive-minibuffers t)
+(setopt completion-cycle-threshold 1)
+(setopt completions-detailed t)
+(setopt tab-always-indent 'complete)
+(setopt completion-styles '(basic initials substring))
+
+(setopt completion-auto-help 'always)
+(setopt completions-max-height 20)
+(setopt completions-format 'one-column)
+(setopt completions-group t)
+(setopt completion-auto-select 'second-tab)
+
+(keymap-set minibuffer-mode-map "TAB" #'minibuffer-complete)
+#+end_src
+
+* Interface and editing behavior
+
+** Mode line and scrolling
+
+#+begin_src emacs-lisp
+(setopt line-number-mode t)
+(setopt column-number-mode t)
+
+(setopt x-underline-at-descent-line nil)
+(setopt switch-to-buffer-obey-display-actions t)
+(setopt show-trailing-whitespace nil)
+(setopt indicate-buffer-boundaries 'left)
+
+(setopt mouse-wheel-tilt-scroll t)
+(setopt mouse-wheel-flip-direction t)
+
+(blink-cursor-mode -1)
+(pixel-scroll-precision-mode)
+#+end_src
+
+** Editing modes
+
+Standard Emacs bindings are retained, including =C-v= for scrolling.  Terminal
+mouse support is enabled, programming buffers receive line numbers, and prose
+buffers wrap at word boundaries.
+
+#+begin_src emacs-lisp
+(cua-mode -1)
+(xterm-mouse-mode 1)
+
+(add-hook 'prog-mode-hook #'display-line-numbers-mode)
+(setopt display-line-numbers-width 3)
+
+(add-hook 'text-mode-hook #'visual-line-mode)
+
+(dolist (hook '(text-mode-hook prog-mode-hook))
+  (add-hook hook #'hl-line-mode))
+#+end_src
+
+* Workspace tabs
+
+Tab-bar tabs serve as persistent workspaces.  The bar remains visible, shows a
+clock on its right edge, and =C-<tab>= advances to the next workspace.
+
+#+begin_src emacs-lisp
+(setopt tab-bar-show t)
+(tab-bar-mode 1)
+
+(add-to-list 'tab-bar-format 'tab-bar-format-align-right 'append)
+(add-to-list 'tab-bar-format 'tab-bar-format-global 'append)
+(setopt display-time-format "%a %F %T")
+(setopt display-time-interval 1)
+(display-time-mode)
+
+(use-package tabspaces
+  :ensure t
+  :config
+  (tabspaces-mode 1)
+  (setopt tabspaces-use-filtered-buffers-as-default t))
+
+(keymap-global-set "C-<tab>" #'tab-next)
+#+end_src
+
+** Startup workspaces
+
+In personal mode, each interactive session starts with an =Inbox= tab
+displaying the Org inbox beside a placeholder for a future mail client.  Work
+mode leaves personal workspaces and their network connections disabled.
+
+An optional =IRC= tab connects to Libera.Chat on machines that configure it.
+Neither the nickname nor the channel belongs in this shared repository; set
+them in the machine-local =local.el= beside =custom.el=, for example:
+
+#+begin_src emacs-lisp
+(setopt startup-workspaces-irc-nick "your-nick")
+(setopt startup-workspaces-irc-channel "#your-channel")
+#+end_src
+
+The password is retrieved through =auth-source= at runtime — a line such as
+=machine irc.libera.chat login your-nick password ...= in =~/.authinfo=,
+optionally encrypted — and is never stored here either.  A machine without a
+configured nickname skips the IRC tab entirely; personal startup then makes no
+network connections.  Startup returns to =Inbox= after preparing its tabs.
+
+#+begin_src emacs-lisp
+(defgroup startup-workspaces nil
+  "Persistent startup workspaces."
+  :group 'convenience)
+
+(defcustom startup-workspaces-irc-nick nil
+  "Nickname used to connect to Libera.Chat.
+Set this in the machine-local local.el, never in the shared configuration."
+  :type '(choice (const :tag "Not configured" nil) string)
+  :group 'startup-workspaces)
+
+(defcustom startup-workspaces-irc-channel nil
+  "Channel joined when connecting to Libera.Chat, for example \"#example\".
+Set this in the machine-local local.el, never in the shared configuration."
+  :type '(choice (const :tag "Not configured" nil) string)
+  :group 'startup-workspaces)
+
+(defun startup-workspaces--mail-placeholder ()
+  "Return the buffer reserved for the future mail client."
+  (let ((buffer (get-buffer-create "*Mail*")))
+    (with-current-buffer buffer
+      (let ((inhibit-read-only t))
+        (erase-buffer)
+        (insert "This pane is reserved for the mail client.\n")
+        (special-mode)))
+    buffer))
+
+(defun startup-workspaces--irc-password ()
+  "Read the Libera.Chat password from auth-source."
+  (require 'auth-source)
+  (when-let* ((entry (car (auth-source-search
+                           :host "irc.libera.chat"
+                           :user startup-workspaces-irc-nick
+                           :max 1
+                           :require '(:secret))))
+              (secret (plist-get entry :secret)))
+    (if (functionp secret) (funcall secret) secret)))
+
+(defun startup-workspaces--show-joined-irc-channel ()
+  "Display the configured channel in the IRC workspace after joining it."
+  (when (string-equal (downcase (or (erc-default-target) ""))
+                      (downcase startup-workspaces-irc-channel))
+    (let ((channel-buffer (current-buffer))
+          (original-tab (alist-get 'name (tab-bar--current-tab))))
+      (save-current-buffer
+        (unwind-protect
+            (progn
+              (tab-bar-switch-to-tab "IRC")
+              (switch-to-buffer channel-buffer))
+          (unless (string-equal original-tab "IRC")
+            (tab-bar-switch-to-tab original-tab)))))))
+
+(defun startup-workspaces--mark-unexpected-irc-disconnect (&rest _)
+  "Allow ERC to reconnect when a lost network deletes its process.
+ERC normally treats a process event named `deleted' as intentional.  Desktop
+suspend and network teardown can produce the same event, so classify it as a
+timeout unless the user actually requested an ERC quit."
+  (unless erc-server-quitting
+    (setq erc-server-timed-out t)))
+
+(defun startup-workspaces--connect-irc ()
+  "Connect the IRC workspace to Libera.Chat."
+  (require 'erc)
+  (require 'erc-sasl)
+  (add-to-list 'erc-modules 'sasl)
+  (add-hook 'erc-join-hook #'startup-workspaces--show-joined-irc-channel)
+  (add-hook 'erc-disconnected-hook
+            #'startup-workspaces--mark-unexpected-irc-disconnect)
+  (setopt erc-server-auto-reconnect t
+          erc-server-reconnect-attempts t
+          erc-server-reconnect-function
+          #'erc-server-delayed-check-reconnect)
+  (setopt erc-autojoin-channels-alist
+          `(("Libera.Chat" ,startup-workspaces-irc-channel)))
+  (let ((password (startup-workspaces--irc-password)))
+    (unless password
+      (user-error
+       "No Libera.Chat password found in auth-source for %s"
+       startup-workspaces-irc-nick))
+    (erc-tls :server "irc.libera.chat"
+             :port 6697
+             :nick startup-workspaces-irc-nick
+             :user startup-workspaces-irc-nick
+             :password password
+             :full-name startup-workspaces-irc-nick)))
+
+(defun startup-workspaces-setup ()
+  "Create the Inbox tab, plus the IRC tab when this machine configures it.
+Leave Inbox selected."
+  (tab-bar-mode 1)
+
+  (tab-bar-rename-tab "Inbox")
+  (delete-other-windows)
+  (let ((inbox (expand-file-name "inbox.org" dotfiles-org-directory)))
+    (if (file-exists-p inbox)
+        (find-file inbox)
+      (switch-to-buffer (get-buffer-create "*scratch*"))))
+  (split-window-right)
+  (other-window 1)
+  (switch-to-buffer (startup-workspaces--mail-placeholder))
+  (other-window 1)
+
+  (when (and startup-workspaces-irc-nick startup-workspaces-irc-channel)
+    (tab-bar-new-tab)
+    (tab-bar-rename-tab "IRC")
+    (condition-case error-data
+        (switch-to-buffer (startup-workspaces--connect-irc))
+      (error
+       (let ((buffer (get-buffer-create "*IRC connection error*")))
+         (with-current-buffer buffer
+           (let ((inhibit-read-only t))
+             (erase-buffer)
+             (insert (format "Could not connect to Libera.Chat:\n\n%s\n"
+                             (error-message-string error-data)))
+             (special-mode)))
+         (switch-to-buffer buffer)))))
+  (tab-bar-switch-to-tab "Inbox"))
+
+(when (and (not noninteractive) (eq dotfiles-mode 'personal))
+  (add-hook 'emacs-startup-hook #'startup-workspaces-setup))
+#+end_src
+
+* Appearance
+
+Doom One supplies the color theme.  Doom Modeline uses the installed
+JetBrainsMono Nerd Font for its icons.
+
+#+begin_src emacs-lisp
+(use-package doom-themes
+  :ensure t
+  :config
+  (load-theme 'doom-one t))
+
+(use-package doom-modeline
+  :ensure t
+  :init
+  (setq nerd-icons-font-family "JetBrainsMono Nerd Font Mono")
+  (doom-modeline-mode 1))
+#+end_src
+
+* Literate modules and local Lisp
+
+The module loader keeps enabled extras explicit.  Commenting out a call disables
+that complete area without changing the module itself.  Each Org source is
+tangled only when it is newer than its generated Elisp file.
+
+#+begin_src emacs-lisp
+(defun lakemacs/load-literate-module (relative-file)
+  "Tangle and load RELATIVE-FILE beneath `dotfiles-config-directory'."
+  (lakemacs/org-babel-load-file
+   (expand-file-name relative-file dotfiles-config-directory)))
+
+(lakemacs/load-literate-module "extras/base.org")
+(lakemacs/load-literate-module "extras/dev.org")
+(lakemacs/load-literate-module "extras/org.org")
+
+;; Optional modules:
+;; (lakemacs/load-literate-module "extras/vim-like.org")
+;; (lakemacs/load-literate-module "extras/writer.org")
+;; (lakemacs/load-literate-module "extras/email.org")
+;; (lakemacs/load-literate-module "extras/researcher.org")
+
+(add-to-list 'load-path (expand-file-name "lisp" dotfiles-config-directory))
+;; Personal integrations are opt-in through the computer mode.
+(when (eq dotfiles-mode 'personal)
+  (require 'eat-codex)
+  (when (executable-find "hermes")
+    (require 'hermes-setup)))
+#+end_src
+
+* Machine-local customization and startup cleanup
+
+The trusted theme hashes are part of the reproducible configuration.  Other
+values written through Customize live in ignored =custom.el= and load last, so
+they can intentionally override defaults above.  Finally, restore the garbage
+collector threshold saved by =early-init.el=.
+
+#+begin_src emacs-lisp
+(setopt custom-safe-themes
+        '("967c23e9ba179b80560774419f081df22e7674aac23c5c550b817e4a1ce7d058"
+          "b89b6d95670712b8742f4391416483a29d4315323a218600590160e132c70ec8"
+          "5cb84685a211fb46e47ca355dc91e52adf0c185dc0603cfe27c63855f200dd1f"
+          default))
+
+(load custom-file 'noerror 'nomessage)
+(load (expand-file-name "local.el" user-emacs-directory) 'noerror 'nomessage)
+
+(setq gc-cons-threshold (or bedrock--initial-gc-threshold 800000))
+
+;;; config.el ends here
+#+end_src

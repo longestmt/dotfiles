@@ -1,0 +1,8 @@
+# Personal defaults; these are never included by the work mode.
+# Public identity: the handle and GitHub's noreply address, nothing more.
+[user]
+    name = longestmt
+    email = 1509654+longestmt@users.noreply.github.com
+[include]
+    path = ~/.gitconfig.local
+    path = ~/.gitconfig.personal

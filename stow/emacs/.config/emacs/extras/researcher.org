@@ -1,0 +1,112 @@
+#+title: Research and Notes
+#+startup: overview
+#+options: toc:3 num:nil
+#+property: header-args:emacs-lisp :tangle yes :comments no :results silent
+
+* Purpose
+
+This optional module combines bibliographic citation management through Citar
+with durable, filename-based notes through Denote.  It works best alongside the
+Vertico and Embark completion interface in =base.org= and the prose tools in
+=writer.org=.
+
+* Data locations
+
+Citar reads BibTeX records from =~/refs.bib=.  Denote stores its notes beneath
+=~/Documents/notes/=.  These paths must be changed if the research library is
+kept elsewhere.
+
+#+begin_src emacs-lisp
+;;; researcher.el --- Generated from researcher.org -*- lexical-binding: t; -*-
+
+(setopt citar-bibliography '("~/refs.bib"))
+(setopt denote-directory (expand-file-name "~/Documents/notes/"))
+#+end_src
+
+* Citation management
+
+Citar inserts citations with =C-c b=.  HTML attachments open externally while
+other attachment types use Emacs's normal =find-file= behavior.
+
+#+begin_src emacs-lisp
+(use-package citar
+  :ensure t
+  :bind (("C-c b" . citar-insert-citation)
+         :map minibuffer-local-map
+         ("M-b" . citar-insert-preset))
+  :custom
+  (citar-file-open-functions
+   '(("html" . citar-file-open-external)
+     (t . find-file))))
+#+end_src
+
+Embark integration is available when desired:
+
+#+begin_src emacs-lisp :tangle no
+(use-package citar-embark
+  :after citar embark
+  :diminish ""
+  :no-require
+  :config
+  (citar-embark-mode))
+#+end_src
+
+* Denote notes
+
+Denote derives durable links and metadata from a predictable filename scheme.
+The core package uses Org files and automatically renames buffers when their
+underlying note names change.
+
+#+begin_src emacs-lisp
+(use-package denote
+  :custom
+  (denote-file-type 'org)
+  :config
+  (denote-rename-buffer-mode))
+#+end_src
+
+** Journal, Markdown, sequences, and silos
+
+The companion packages support daily notes, Markdown files, hierarchical note
+sequences, and independent note collections.
+
+#+begin_src emacs-lisp
+(use-package denote-journal
+  :after denote
+  :custom
+  (denote-journal-keyword "journal"))
+
+(use-package denote-markdown
+  :after denote)
+
+(use-package denote-sequence
+  :after denote)
+
+(use-package denote-silo
+  :after denote)
+#+end_src
+
+** Bibliographic notes
+
+Citar Denote creates notes from bibliography entries.  Bibliographic keywords
+are carried into the note, while titles use one author followed by the source
+title and preserve the BibTeX key as the connecting identity.
+
+#+begin_src emacs-lisp
+(use-package citar-denote
+  :after (:any citar denote)
+  :custom
+  (citar-denote-file-type 'org)
+  (citar-denote-keyword "bib")
+  (citar-denote-signature nil)
+  (citar-denote-subdir "")
+  (citar-denote-template nil)
+  (citar-denote-title-format "title")
+  (citar-denote-title-format-andstr "and")
+  (citar-denote-title-format-authors 1)
+  (citar-denote-use-bib-keywords t)
+  :init
+  (citar-denote-mode))
+
+;;; researcher.el ends here
+#+end_src

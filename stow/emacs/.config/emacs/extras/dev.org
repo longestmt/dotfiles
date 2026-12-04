@@ -1,0 +1,120 @@
+#+title: Development Tools
+#+startup: overview
+#+options: toc:2 num:nil
+#+property: header-args:emacs-lisp :tangle yes :comments no :results silent
+
+* Purpose
+
+This module collects programming-specific behavior: syntax modes, project and
+version-control tools, Eglot, and template expansion.  It expects the completion
+facilities in =base.org= to be loaded first.
+
+* Built-in programming behavior
+
+Emacs prefers a tree-sitter major mode only when the corresponding grammar is
+installed.  This keeps the traditional mode as a quiet fallback on machines
+that do not yet have every grammar.  Install an additional grammar with
+=M-x treesit-install-language-grammar=.
+
+#+begin_src emacs-lisp
+;;; dev.el --- Generated from dev.org -*- lexical-binding: t; -*-
+
+(use-package emacs
+  :config
+  (setq major-mode-remap-alist
+        (mapcar
+         #'cdr
+         (seq-filter
+          (lambda (entry) (treesit-ready-p (car entry) t))
+          '((yaml yaml-mode . yaml-ts-mode)
+            (bash bash-mode . bash-ts-mode)
+            (javascript js2-mode . js-ts-mode)
+            (typescript typescript-mode . typescript-ts-mode)
+            (json json-mode . json-ts-mode)
+            (css css-mode . css-ts-mode)
+            (python python-mode . python-ts-mode)))))
+  :hook
+  (prog-mode . electric-pair-mode))
+#+end_src
+
+Emacs 30 can display the current project name directly in the mode line.
+
+#+begin_src emacs-lisp
+(use-package project
+  :custom
+  (when (>= emacs-major-version 30)
+    (project-mode-line t)))
+#+end_src
+
+* Version control
+
+Magit is the primary Git interface.  =C-x g= opens its status buffer for the
+current repository.
+
+#+begin_src emacs-lisp
+(use-package magit
+  :ensure t
+  :bind (("C-x g" . magit-status)))
+#+end_src
+
+* Common file types
+
+#+begin_src emacs-lisp
+(use-package markdown-mode
+  :ensure t
+  :hook (markdown-mode . visual-line-mode))
+
+(use-package yaml-mode
+  :ensure t)
+
+(use-package json-mode
+  :ensure t)
+#+end_src
+
+* Eglot language-server client
+
+Eglot is built into Emacs.  A short change notification delay keeps diagnostics
+responsive.  Extending Eglot to referenced files makes cross-project navigation
+more consistent.  Event logging is disabled because recording every JSON-RPC
+message is expensive during ordinary editing.
+
+#+begin_src emacs-lisp
+(use-package eglot
+  :custom
+  (eglot-send-changes-idle-time 0.1)
+  (eglot-extend-to-xref t)
+  :config
+  (fset #'jsonrpc--log-event #'ignore))
+#+end_src
+
+Automatic startup can be enabled later for selected languages:
+
+#+begin_src emacs-lisp :tangle no
+(add-hook 'python-mode-hook #'eglot-ensure)
+#+end_src
+
+* Tempel templates
+
+Tempel expands snippets through the same completion-at-point machinery used by
+Corfu.  It is made available in both programming and prose buffers.
+
+#+begin_src emacs-lisp
+(use-package tempel
+  :ensure t
+  :bind (("M-*" . tempel-insert)
+         ("M-+" . tempel-complete)
+         :map tempel-map
+         ("C-c RET" . tempel-done)
+         ("C-<down>" . tempel-next)
+         ("C-<up>" . tempel-previous)
+         ("M-<down>" . tempel-next)
+         ("M-<up>" . tempel-previous))
+  :init
+  (defun tempel-setup-capf ()
+    "Add Tempel expansion to the current buffer's completion functions."
+    (add-hook 'completion-at-point-functions #'tempel-expand -1 'local))
+  (add-hook 'prog-mode-hook #'tempel-setup-capf)
+  (add-hook 'text-mode-hook #'tempel-setup-capf))
+
+;;; dev.el ends here
+#+end_src
