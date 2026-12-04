@@ -1,0 +1,14 @@
+# Debian packages installed by dotfiles deps; every one must install.
+# Debian names fd and bat fdfind and batcat; the shell config accepts either.
+stow
+git
+zsh
+python3
+neovim
+zoxide
+ripgrep
+fd-find
+fzf
+bat
+zsh-autosuggestions
+zsh-syntax-highlighting

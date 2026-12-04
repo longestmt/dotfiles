@@ -1,0 +1,5 @@
+# The server platform: shell and Git only, no Emacs.
+dotfiles
+shell
+zsh
+git

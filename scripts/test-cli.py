@@ -33,8 +33,21 @@ import os, sys
 from pathlib import Path
 name = Path(sys.argv[0]).name
 args = sys.argv[1:]
-if name == 'uname': print('Darwin')
-elif name == 'id': print('1000')
+def log(line):
+    with open(os.environ['TEST_LOG'], 'a') as f: f.write(line + '\n')
+if name == 'uname': print(os.environ.get('TEST_UNAME', 'Darwin'))
+elif name == 'id': print(os.environ.get('TEST_UID', '1000'))
+elif name == 'sudo': log('sudo ' + ' '.join(args)); sys.exit(1)
+elif name == 'apt-get':
+    log('apt-get ' + ' '.join(args))
+    if args[:1] == ['install']:
+        log('system-install')
+        Path(os.environ['TEST_MISSING']).unlink(missing_ok=True)
+elif name == 'apt-cache':
+    sys.exit(int(args[-1] in os.environ.get('TEST_UNOFFERED', '').split()))
+elif name == 'dpkg-query':
+    if Path(os.environ['TEST_MISSING']).exists() and args[-1] == 'stow': sys.exit(1)
+    print('install ok installed', end='')
 elif name == 'brew':
     if args == ['--prefix', 'emacs']: print(Path(sys.argv[0]).parent.parent)
     elif args[:2] == ['bundle', 'check']: sys.exit(int(Path(os.environ['TEST_MISSING']).exists()))
@@ -51,7 +64,7 @@ elif name == 'gitleaks':
     if os.environ.get('TEST_SCAN_FAIL'): sys.exit(1)
 else: sys.exit('Unexpected tool: ' + name)
 '''
-        for name in ('uname', 'id', 'brew', 'emacs', 'gitleaks'):
+        for name in ('uname', 'id', 'brew', 'emacs', 'gitleaks', 'sudo', 'apt-get', 'apt-cache', 'dpkg-query'):
             path = self.tools / name
             path.write_text(f'#!{sys.executable}\n' + stub)
             path.chmod(0o755)
@@ -335,6 +348,41 @@ def test_pull_push():
         print('PASS: pull/push publication, review-before-commit, secret scan gate, automatic new files and deletions, ignored files, identity, two-machine updates, rebase conflicts, offline recovery')
 
 
+def test_debian_root():
+    with tempfile.TemporaryDirectory(prefix='dotfiles-debian-') as temp:
+        f = Fixture(Path(temp))
+        f.env.update(TEST_UNAME='Linux', TEST_UID='0', TEST_UNOFFERED='eza starship')
+        f.missing.touch()
+        f.cli('mode', 'work')
+        f.cli('identity', 'Server Tester', 'server@example.test')
+        assert 'Missing dependencies' in f.cli('status', ok=False).stdout
+        result = f.cli('deps')
+        assert 'Skipping eza' in result.stdout and 'Emacs is not deployed on Debian' in result.stdout
+        operations = f.log.read_text()
+        assert 'apt-get update' in operations and 'system-install' in operations
+        assert 'sudo' not in operations, 'Root used sudo'
+        install = next(line for line in operations.splitlines() if line.startswith('apt-get install'))
+        assert ' stow ' in install and ' gitleaks' in install and 'eza' not in install, install
+        assert 'emacs' not in operations, 'Debian touched Emacs'
+        f.log.write_text('')
+        f.cli('pull')
+        assert (f.home / '.zshrc').is_symlink() and (f.home / '.gitconfig').is_symlink()
+        assert not (f.home / '.config/emacs').exists(), 'Debian deployed Emacs'
+        assert 'emacs' not in f.log.read_text()
+        result = f.cli('status')
+        assert 'Debian' in result.stdout and result.stdout.strip().endswith('In sync with selected source.')
+        # Root stays refused everywhere except the Debian server platform.
+        mac = {'TEST_UNAME': 'Darwin'}
+        assert 'regular user' in f.cli('pull', ok=False, env=mac).stderr
+        assert 'regular user' in f.cli('deps', ok=False, env=mac).stderr
+        # A regular Debian user installs through sudo.
+        f.log.write_text('')
+        f.cli('deps', ok=False, env={'TEST_UID': '1000'})
+        assert f.log.read_text().startswith('sudo apt-get update')
+        print('PASS: Debian detection, root on the server platform, apt dependencies with optional packages, no Emacs')
+
+
 if __name__ == '__main__':
     test_cli()
     test_pull_push()
+    test_debian_root()

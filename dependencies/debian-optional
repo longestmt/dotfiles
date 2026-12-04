@@ -1,0 +1,7 @@
+# Debian packages installed when the running release offers them.
+# eza and starship arrived in Debian 13; older releases skip them.
+eza
+starship
+zsh-history-substring-search
+gitleaks
+gh

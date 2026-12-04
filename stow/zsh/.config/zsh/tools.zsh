@@ -1,15 +1,28 @@
+# Debian installs fd and bat as fdfind and batcat; use the familiar names.
+if (( ! $+commands[fd] && $+commands[fdfind] )); then alias fd=fdfind; fi
+if (( ! $+commands[bat] && $+commands[batcat] )); then alias bat=batcat; fi
 # fzf 0.48+ supplies bindings for both Emacs and Vi keymaps.
 if (( $+commands[fzf] )); then
-    if (( $+commands[fd] )); then
-        export FZF_DEFAULT_COMMAND='fd --type f --hidden --exclude .git --strip-cwd-prefix'
+    # FZF_* commands run outside zsh, so they need the real executable names.
+    _dotfiles_fd=${${commands[fd]:+fd}:-${commands[fdfind]:+fdfind}}
+    _dotfiles_bat=${${commands[bat]:+bat}:-${commands[batcat]:+batcat}}
+    if [[ -n $_dotfiles_fd ]]; then
+        export FZF_DEFAULT_COMMAND="$_dotfiles_fd --type f --hidden --exclude .git --strip-cwd-prefix"
         export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
-        export FZF_ALT_C_COMMAND='fd --type d --hidden --exclude .git --strip-cwd-prefix'
+        export FZF_ALT_C_COMMAND="$_dotfiles_fd --type d --hidden --exclude .git --strip-cwd-prefix"
     fi
     export FZF_DEFAULT_OPTS='--height=60% --layout=reverse --border=rounded'
-    if (( $+commands[bat] )); then
-        export FZF_CTRL_T_OPTS="--preview 'bat --color=always --style=numbers --line-range=:300 -- {}'"
+    if [[ -n $_dotfiles_bat ]]; then
+        export FZF_CTRL_T_OPTS="--preview '$_dotfiles_bat --color=always --style=numbers --line-range=:300 -- {}'"
     fi
-    source <(fzf --zsh)
+    # Older fzf (Debian 12) lacks --zsh; its package ships the bindings instead.
+    if _dotfiles_fzf=$(fzf --zsh 2>/dev/null); then
+        eval "$_dotfiles_fzf"
+    elif [[ -r /usr/share/doc/fzf/examples/key-bindings.zsh ]]; then
+        source /usr/share/doc/fzf/examples/key-bindings.zsh
+        [[ ! -r /usr/share/doc/fzf/examples/completion.zsh ]] || source /usr/share/doc/fzf/examples/completion.zsh
+    fi
+    unset _dotfiles_fd _dotfiles_bat _dotfiles_fzf
 fi
 
 if (( $+commands[zoxide] )); then eval "$(zoxide init zsh)"; fi

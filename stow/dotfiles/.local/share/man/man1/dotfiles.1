@@ -35,7 +35,8 @@ dotfiles \- manage and share configuration across computers
 .RB [ --verbose ]
 .SH DESCRIPTION
 .B dotfiles
-manages shared shell, Git, and Emacs settings on macOS and Arch Linux.
+manages shared shell, Git, and Emacs settings on macOS and Arch Linux,
+and shell and Git settings on Debian servers.
 GNU Stow links settings from the checkout into the user's home directory.
 Editing a linked file also edits its source in the checkout.
 Keep the checkout in place after installation; the command runs from there
@@ -56,6 +57,7 @@ The repository is public: push reviews every change with the user and scans
 staged content for credentials before committing or publishing anything.
 .PP
 Run commands as your regular user.
+Debian, the server platform, also allows root.
 Only
 .B deps
 installs software; pull and push do not install packages.
@@ -123,6 +125,8 @@ With
 install and validate Emacs packages only.
 On Arch Linux, full dependency installation performs a system upgrade through
 pacman and builds Paru if needed.
+On Debian, it installs through apt, using sudo unless run as root, and skips
+optional packages the running release does not offer.
 Neither changes the login shell nor starts services.
 .TP
 .B check
@@ -140,10 +144,12 @@ for installing Emacs packages directly.
 .TP
 .I platform
 Use
-.B mac
+.BR mac ,
+.BR arch ,
 or
-.BR arch .
-When omitted, detect macOS or Arch Linux from the running system.
+.BR debian .
+When omitted, detect macOS, Arch Linux (pacman), or Debian (apt-get) from the
+running system.
 An explicit platform must match that system.
 Push operates on the shared repository and does not accept a platform.
 .TP

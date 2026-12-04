@@ -2,7 +2,8 @@
 
 **Familiar tools on every computer, with personal and work settings kept distinct.**
 
-This repository sets up Zsh, Bash, Git, and Emacs on **macOS and Arch Linux**.
+This repository sets up Zsh, Bash, Git, and Emacs on **macOS and Arch Linux**,
+and Zsh, Bash, and Git on **Debian servers**.
 
 [Everyday guide](docs/guide.md) · [Configuration reference](docs/configuration.md)
 
@@ -32,7 +33,9 @@ and all notes folders. The details live in the
 On **Mac**, install Apple's Command Line Tools (`xcode-select --install`) and
 [Homebrew](https://brew.sh). On **Arch**, start with Git and sudo available.
 `deps` installs Stow and the other tools; on Arch it performs a **full system
-upgrade** and installs Paru if needed.
+upgrade** and installs Paru if needed. On **Debian**, start with Git; `deps`
+installs through apt (with sudo, or directly as root). Debian is the server
+platform: it may run as root, and it deploys no Emacs.
 
 The repository is public, so cloning needs no account and no SSH keys:
 
@@ -47,7 +50,7 @@ cd ~/dotfiles
 On a **work computer**, choose `work` instead, and set the identity that goes
 on work commits: `./dotfiles identity "Your Name" "you@work.example"`.
 
-Open a new terminal after setup. On Arch, try `zsh`; use
+Open a new terminal after setup. On Arch or Debian, try `zsh`; use
 `chsh -s /usr/bin/zsh` and log in again if you want it as your login shell.
 
 **Publishing your own edits** asks for a GitHub sign-in once per computer —

@@ -10,7 +10,8 @@ manual for both.
   below `$HOME` (`stow/zsh/.zshrc` → `~/.zshrc`). Deployment always uses
   `--no-folding`: files become symlinks, directories stay real so application
   state is never swallowed into the repository.
-- `platforms/{mac,arch}` — the Stow packages each OS deploys.
+- `platforms/{mac,arch,debian}` — the Stow packages each OS deploys. Debian is
+  the server platform: no Emacs, and the only one where root may run `dotfiles`.
 - `modes/{personal,work}/` — per-computer defaults: `name` is the label,
   `gitconfig` the identity include chain. The local choice is a symlink at
   `~/.config/dotfiles/current` into `modes/`; it is local state, never tracked.
@@ -21,11 +22,11 @@ manual for both.
   nothing is installed onto PATH, so the checkout is the only copy.
 - `manage-stow` (repo root) — the lower-level link tool; `dotfiles pull` runs it
   as the final step, and it can be run by path for surgical work.
-- `Brewfile` / `dependencies/arch` — platform software installed by
+- `Brewfile` / `dependencies/{arch,debian,debian-optional}` — platform software installed by
   `dotfiles deps` (the only command that may install anything).
 - `scripts/dotfiles_ui.py` — shared terminal presentation. `scripts/test`
   runs the two test suites in isolated homes with real Git/Stow; system tools
-  (brew, uname, emacs, gitleaks) are simulated inside `test-cli.py`.
+  (brew, apt, uname, id, emacs, gitleaks) are simulated inside `test-cli.py`.
 
 ## Invariants that keep the repository public-safe
 

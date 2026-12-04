@@ -1,26 +1,28 @@
 #!/bin/sh
 set -eu
 repository_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-usage() { echo 'Usage: platform-tools check|deps|emacs-install|emacs-check [mac|arch]' >&2; }
+usage() { echo 'Usage: platform-tools check|deps|emacs-install|emacs-check [mac|arch|debian]' >&2; }
 action=${1:-check}
 platform_name=${2:-}
 if [ "$#" -gt 2 ]; then usage; exit 2; fi
 case "$action" in check|deps|emacs-install|emacs-check) ;; *) usage; exit 2 ;; esac
-case "$platform_name" in ''|mac|arch) ;; *) usage; exit 2 ;; esac
+case "$platform_name" in ''|mac|arch|debian) ;; *) usage; exit 2 ;; esac
 platform=$(uname -s)
 if [ -z "$platform_name" ]; then
     case "$platform" in
         Darwin) platform_name=mac ;;
         Linux)
-            if command -v pacman >/dev/null 2>&1; then platform_name=arch; fi
+            if command -v pacman >/dev/null 2>&1; then platform_name=arch
+            elif command -v apt-get >/dev/null 2>&1; then platform_name=debian; fi
             ;;
     esac
 fi
 case "$platform_name:$platform" in
-    mac:Darwin|arch:Linux) ;;
-    *) echo 'Dotfiles supports macOS and Arch Linux. Use manage-stow directly elsewhere.' >&2; exit 1 ;;
+    mac:Darwin|arch:Linux|debian:Linux) ;;
+    *) echo 'Dotfiles supports macOS, Arch Linux, and Debian. Use manage-stow directly elsewhere.' >&2; exit 1 ;;
 esac
-if [ "$(id -u)" -eq 0 ]; then
+# Debian is the server platform, where root is often the only account.
+if [ "$(id -u)" -eq 0 ] && [ "$platform_name" != debian ]; then
     echo 'Run dotfiles as your regular user; only pacman installation uses sudo.' >&2
     exit 1
 fi
@@ -45,15 +47,63 @@ case "$platform_name" in
             exit 1
         fi
         ;;
+    debian)
+        if ! command -v apt-get >/dev/null 2>&1; then
+            echo 'The Debian platform requires apt-get on a Debian installation.' >&2
+            exit 1
+        fi
+        ;;
 esac
+
+# Print a dependency list's package names, skipping comments and blank lines.
+dependency_list() {
+    while IFS= read -r dependency || [ -n "$dependency" ]; do
+        case "$dependency" in ''|\#*) continue ;; esac
+        printf '%s\n' "$dependency"
+    done < "$repository_dir/dependencies/$1"
+}
+
+as_root() {
+    if [ "$(id -u)" -eq 0 ]; then "$@"; else sudo "$@"; fi
+}
+
+# Required packages must install; optional ones are skipped when this release
+# does not offer them (for example eza and starship before Debian 13).
+debian_dependencies() {
+    operation=$1
+    case "$operation" in
+        check)
+            missing=''
+            for dependency in $(dependency_list debian); do
+                if ! dpkg-query -W -f='${Status}' "$dependency" 2>/dev/null | grep -q 'ok installed'; then
+                    missing="$missing $dependency"
+                fi
+            done
+            if [ -n "$missing" ]; then
+                echo "Missing Debian dependencies:$missing. Run dotfiles deps." >&2
+                return 1
+            fi
+            echo 'The Debian dependencies are satisfied.'
+            ;;
+        install)
+            echo 'Refreshing the package lists and installing Debian dependencies.'
+            as_root apt-get update || return
+            set -- $(dependency_list debian)
+            for dependency in $(dependency_list debian-optional); do
+                if apt-cache show "$dependency" >/dev/null 2>&1; then
+                    set -- "$@" "$dependency"
+                else
+                    echo "Skipping $dependency: this Debian release does not offer it."
+                fi
+            done
+            as_root apt-get install --no-install-recommends "$@"
+            ;;
+    esac
+}
 
 arch_dependencies() {
     operation=$1
-    set --
-    while IFS= read -r dependency || [ -n "$dependency" ]; do
-        case "$dependency" in ''|\#*) continue ;; esac
-        set -- "$@" "$dependency"
-    done < "$repository_dir/dependencies/arch"
+    set -- $(dependency_list arch)
     case "$operation" in
         check)
             # Deptest also accepts installed providers of a declared package.
@@ -92,6 +142,7 @@ check_dependencies() {
     case "$platform_name" in
         mac) brew bundle check --no-upgrade --file="$repository_dir/Brewfile" ;;
         arch) arch_dependencies check ;;
+        debian) debian_dependencies check ;;
     esac
 }
 
@@ -99,6 +150,7 @@ install_dependencies() {
     case "$platform_name" in
         mac) brew bundle install --no-upgrade --file="$repository_dir/Brewfile" ;;
         arch) arch_dependencies install ;;
+        debian) debian_dependencies install ;;
     esac
 }
 
@@ -108,7 +160,7 @@ case "$action" in
     emacs-install|emacs-check)
         case "$platform_name" in
             mac) emacs_bin="$(brew --prefix emacs)/bin/emacs" ;;
-            arch) emacs_bin=emacs ;;
+            arch|debian) emacs_bin=emacs ;;
         esac
         DOTFILES_EMACS_ALLOW_INSTALL=0
         [ "$action" != emacs-install ] || DOTFILES_EMACS_ALLOW_INSTALL=1

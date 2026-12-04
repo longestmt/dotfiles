@@ -54,13 +54,26 @@ def mode():
     return value if value in ('personal', 'work') else 'unselected'
 
 
+PLATFORMS = {'mac': 'macOS', 'arch': 'Arch Linux', 'debian': 'Debian'}
+
+
 def platform_name(explicit=None):
     system = run(['uname', '-s'], check=True).stdout.strip()
-    selected = explicit or ('mac' if system == 'Darwin' else
-                            'arch' if system == 'Linux' and shutil.which('pacman') else '')
-    if (selected, system) not in (('mac', 'Darwin'), ('arch', 'Linux')):
-        raise Problem('Supported platforms are macOS and Arch Linux.')
+    detected = ('mac' if system == 'Darwin' else
+                'arch' if system == 'Linux' and shutil.which('pacman') else
+                'debian' if system == 'Linux' and shutil.which('apt-get') else '')
+    selected = explicit or detected
+    if (selected, system) not in (('mac', 'Darwin'), ('arch', 'Linux'), ('debian', 'Linux')):
+        raise Problem('Supported platforms are macOS, Arch Linux, and Debian.')
     return selected
+
+
+def root_allowed(explicit=None):
+    """Debian is the server platform, where root is often the only account."""
+    try:
+        return platform_name(explicit) == 'debian'
+    except Problem:
+        return False
 
 
 def packages(platform):
@@ -179,7 +192,7 @@ def status(args):
         issues.append('Set an identity: dotfiles identity "Your Name" "your@email.example".')
     try:
         platform = platform_name(args.platform)
-        ui.row('Platform', {'mac': 'macOS', 'arch': 'Arch Linux'}[platform])
+        ui.row('Platform', PLATFORMS[platform])
         missing = dependency_problem(platform)
         if missing:
             issues.append(missing)
@@ -414,7 +427,7 @@ def main():
         epilog='Guide: ' + str(ROOT / 'docs/guide.md'))
     parser.add_argument('command', nargs='?', default='help',
                         choices=['help', 'status', 'pull', 'push', 'check', 'install-emacs'])
-    parser.add_argument('platform', nargs='?', choices=['mac', 'arch'])
+    parser.add_argument('platform', nargs='?', choices=list(PLATFORMS))
     parser.add_argument('--verbose', action='store_true', help='show underlying tool output')
     parser.add_argument('--offline', action='store_true', help='status: skip contacting the update source')
     parser.add_argument('--local', action='store_true', help='pull: apply local files without fetching')
@@ -435,16 +448,22 @@ def main():
         raise Problem('--yes is for push.')
     if args.command == 'push' and args.platform:
         raise Problem('Push publishes the shared repository; it does not take a platform.')
-    if args.command in ('pull', 'push', 'check', 'install-emacs') and run(['id', '-u'], check=True).stdout.strip() == '0':
+    if (args.command in ('pull', 'push', 'check', 'install-emacs')
+            and run(['id', '-u'], check=True).stdout.strip() == '0' and not root_allowed(args.platform)):
         raise Problem('Run dotfiles as your regular user.')
     if args.command == 'status':
         return status(args)
     if args.command == 'install-emacs':
         ui = Terminal()
         ui.title('Emacs packages')
+        platform = platform_name(args.platform)
+        if 'emacs' not in packages(platform):
+            ui.result(f'Emacs is not deployed on {PLATFORMS[platform]}; nothing to install.')
+            ui.blank()
+            return 0
         if mode() == 'unselected':
             raise Problem('Tools installed. Choose a mode, then run dotfiles deps --emacs.')
-        result = run([ROOT / 'scripts/platform-tools', 'emacs-install', platform_name(args.platform)], timeout=900)
+        result = run([ROOT / 'scripts/platform-tools', 'emacs-install', platform], timeout=900)
         if result.returncode:
             raise Problem('Emacs package installation failed. Add --verbose for details.')
         ui.result('Emacs packages installed and configuration validated.')

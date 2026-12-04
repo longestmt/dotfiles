@@ -10,9 +10,10 @@ keep this public repository safe are collected in `AGENTS.md`.
 
 | Location | Purpose |
 | --- | --- |
-| `platforms/mac`, `platforms/arch` | Lists of Stow packages; blank lines and comments allowed |
+| `platforms/mac`, `platforms/arch`, `platforms/debian` | Lists of Stow packages; blank lines and comments allowed |
 | `modes/personal`, `modes/work` | Defaults for each computer mode |
-| `Brewfile`, `dependencies/arch` | Platform software dependencies |
+| `Brewfile`, `dependencies/arch`, `dependencies/debian` | Platform software dependencies |
+| `dependencies/debian-optional` | Debian software installed when the release offers it |
 | `stow/PACKAGE` | Authored settings; paths mirror your home folder |
 | `~/.config/dotfiles/current` | Local symlink selecting this computer's mode |
 
@@ -112,3 +113,9 @@ Run `scripts/test` for the offline suites: real-Stow deployment and the
 user-facing CLI. They use isolated homes, real Git/Stow, and simulated package
 managers, Emacs, and gitleaks. They do not perform an Arch system upgrade or
 install anything.
+
+Debian is the server platform. It deploys the `dotfiles`, `shell`, `zsh`, and
+`git` packages without Emacs, and it is the only platform where `dotfiles` runs
+as root. Debian names fd and bat `fdfind` and `batcat`; the Zsh configuration
+aliases the familiar names and falls back to the packaged fzf key bindings
+when fzf predates `fzf --zsh`.

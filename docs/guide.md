@@ -151,8 +151,12 @@ Only `dotfiles deps` installs software. It installs platform tools and Emacs
 packages; `dotfiles deps --emacs` handles only Emacs packages. Neither starts
 services or changes your login shell. On Arch, the full system upgrade uses
 pacman's confirmation prompt; Paru is reused if working or built as your
-regular user from the AUR. Package versions are not pinned.
+regular user from the AUR. On Debian, apt refreshes its package lists and asks
+before installing; packages in `dependencies/debian-optional` (eza, starship,
+and others) are skipped when the running release does not offer them. Emacs is
+not part of the Debian platform, so `deps --emacs` has nothing to do there.
+Package versions are not pinned.
 
-For Stow alone: `brew install stow` on Mac or `sudo pacman -Syu --needed stow`
-on Arch (also a full upgrade). See the [GNU Stow
+For Stow alone: `brew install stow` on Mac, `sudo pacman -Syu --needed stow`
+on Arch (also a full upgrade), or `apt install stow` on Debian. See the [GNU Stow
 manual](https://www.gnu.org/software/stow/manual/stow.html).
